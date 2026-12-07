@@ -4,7 +4,7 @@ variable "vpc_cidr_block" {
 }
 
 variable "public_subnets" {
-  description = "List of CIDR bloks for public subnets"
+  description = "List of CIDR blocks for public subnets"
   type        = list(string)
 }
 

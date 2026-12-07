@@ -29,7 +29,7 @@ output "private_subnets" {
 }
 
 output "internet_gateway_id" {
-  description = "Id of the Internet Gateway"
+  description = "ID of the Internet Gateway"
   value       = module.vpc.internet_gateway_id
 }
 
