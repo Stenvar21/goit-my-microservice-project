@@ -27,3 +27,9 @@ module "vpc" {
   availability_zones = ["us-west-2a", "us-west-2b", "us-west-2c"]
   vpc_name           = "lesson-5-vpc"
 }
+
+module "ecr" {
+  source       = "./modules/ecr"
+  ecr_name     = "lesson-5-ecr"
+  scan_on_push = true
+}
