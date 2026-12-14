@@ -1,7 +1,7 @@
 terraform {
   backend "s3" {
     bucket         = "devops-training-bucket-071226"
-    key            = "lesson-5/terraform.tfstate"
+    key            = "lesson-7/terraform.tfstate"
     region         = "us-west-2"
     dynamodb_table = "terraform-locks"
     encrypt        = true
