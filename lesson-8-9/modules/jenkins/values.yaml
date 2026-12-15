@@ -1,0 +1,76 @@
+controller:
+  admin:
+    username: admin
+    # password не задаємо: чарт згенерує випадковий і збереже в Secret "jenkins"
+
+  serviceType: LoadBalancer
+  servicePort: 80
+
+  # Збірки виконують агенти (Pod'и), сам контролер їх не запускає
+  numExecutors: 0
+
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "768Mi"
+    limits:
+      cpu: "1"
+      memory: "2Gi"
+
+  # Додатково до плагінів, які чарт ставить за замовчуванням
+  # (kubernetes, workflow-aggregator, git, configuration-as-code)
+  additionalPlugins:
+    - credentials-binding
+    - github
+    - job-dsl
+
+  # Ключі Secret "github-credentials" для JCasC: ${github-credentials-username}, ${github-credentials-token}
+  additionalExistingSecrets:
+    - name: github-credentials
+      keyName: username
+    - name: github-credentials
+      keyName: token
+
+  JCasC:
+    configScripts:
+      credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: github-token
+                      username: ${github-credentials-username}
+                      password: ${github-credentials-token}
+                      description: GitHub token
+      pipeline-job: |
+        jobs:
+          - script: |
+              pipelineJob('goit-django-docker') {
+                description('Build Django image with Kaniko, push to ECR, update chart tag in Git')
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote {
+                          url('https://github.com/Stenvar21/goit-my-microservice-project.git')
+                          credentials('github-token')
+                        }
+                        branches('*/lesson-8-9')
+                      }
+                    }
+                    scriptPath('lesson-8-9/Jenkinsfile')
+                  }
+                }
+              }
+
+persistence:
+  enabled: true
+  storageClass: ebs-sc
+  size: 10Gi
+
+# Агенти використовують окремий ServiceAccount з доступом до ECR (створений у Terraform)
+serviceAccountAgent:
+  create: false
+  name: jenkins-sa
