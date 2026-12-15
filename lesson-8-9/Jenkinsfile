@@ -1,0 +1,68 @@
+pipeline {
+  agent {
+    kubernetes {
+      yaml """
+apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: jenkins-sa
+  containers:
+    - name: kaniko
+      image: registry.gitlab.com/gitlab-ci-utils/container-images/kaniko:debug
+      command:
+        - /busybox/cat
+      tty: true
+    - name: git
+      image: alpine/git
+      command:
+        - cat
+      tty: true
+"""
+    }
+  }
+
+  environment {
+    ECR_REGISTRY = "372083591892.dkr.ecr.us-west-2.amazonaws.com"
+    IMAGE_NAME   = "lesson-8-9-ecr"
+    IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
+    CHART_REPO   = "github.com/Stenvar21/goit-django-chart.git"
+    COMMIT_EMAIL = "jenkins@localhost"
+    COMMIT_NAME  = "jenkins"
+  }
+
+  stages {
+    stage('Build & Push Docker Image') {
+      steps {
+        container('kaniko') {
+          sh '''
+            /kaniko/executor \
+              --context=dir://$WORKSPACE/lesson-8-9/django \
+              --dockerfile=Dockerfile \
+              --destination=$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
+          '''
+        }
+      }
+    }
+
+    stage('Update Chart Tag in Git') {
+      steps {
+        container('git') {
+          withCredentials([usernamePassword(credentialsId: 'github-token', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PAT')]) {
+            sh '''
+              git clone https://$GIT_USERNAME:$GIT_PAT@$CHART_REPO chart-repo
+              cd chart-repo
+
+              sed -i "s|^  tag: .*|  tag: $IMAGE_TAG|" charts/django-app/values.yaml
+
+              git config user.email "$COMMIT_EMAIL"
+              git config user.name "$COMMIT_NAME"
+              git add charts/django-app/values.yaml
+              git commit -m "Update image tag to $IMAGE_TAG"
+              git push origin main
+            '''
+          }
+        }
+      }
+    }
+  }
+}
