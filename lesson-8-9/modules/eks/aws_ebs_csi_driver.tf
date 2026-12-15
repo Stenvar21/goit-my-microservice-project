@@ -39,7 +39,7 @@ resource "aws_eks_addon" "ebs_csi" {
   resolve_conflicts_on_create = "OVERWRITE"
   resolve_conflicts_on_update = "PRESERVE"
 
-    # На відміну від лекції чекаємо й на вузли: драйверу потрібні вони для контролера
+  # На відміну від лекції чекаємо й на вузли: драйверу потрібні вони для контролера
   depends_on = [
     aws_eks_node_group.main,
     aws_iam_role_policy_attachment.ebs_csi,

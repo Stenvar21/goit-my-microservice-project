@@ -52,7 +52,7 @@ resource "aws_iam_role_policy" "jenkins_ecr" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
+        Effect = "Allow"
         # Токен ECR видається на весь акаунт, решта прав лише на наш репозиторій
         Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
