@@ -1,12 +1,11 @@
 controller:
   admin:
+    # password не задано: чарт згенерує його сам (Secret "jenkins")
     username: admin
-    # password не задаємо: чарт згенерує випадковий і збереже в Secret "jenkins"
 
   serviceType: LoadBalancer
   servicePort: 80
 
-  # Збірки виконують агенти (Pod'и), сам контролер їх не запускає
   numExecutors: 0
 
   resources:
@@ -17,14 +16,12 @@ controller:
       cpu: "1"
       memory: "2Gi"
 
-  # Додатково до плагінів, які чарт ставить за замовчуванням
-  # (kubernetes, workflow-aggregator, git, configuration-as-code)
   additionalPlugins:
     - credentials-binding
     - github
     - job-dsl
 
-  # Ключі Secret "github-credentials" для JCasC: ${github-credentials-username}, ${github-credentials-token}
+  # Токен GitHub із Secret (створює Terraform), а не у відкритому вигляді як у лекції
   additionalExistingSecrets:
     - name: github-credentials
       keyName: username
@@ -70,7 +67,6 @@ persistence:
   storageClass: ebs-sc
   size: 10Gi
 
-# Агенти використовують окремий ServiceAccount з доступом до ECR (створений у Terraform)
 serviceAccountAgent:
   create: false
   name: jenkins-sa

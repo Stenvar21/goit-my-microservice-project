@@ -1,5 +1,3 @@
-# У модулі лише оголошуємо, які провайдери потрібні.
-# Налаштування підключення до кластера (provider "helm" / "kubernetes") живуть у кореневому main.tf.
 terraform {
   required_providers {
     aws = {

@@ -2,16 +2,14 @@ locals {
   oidc_issuer = replace(var.oidc_provider_url, "https://", "")
 }
 
-# Namespace створюємо ДО Helm-релізу: ServiceAccount і Secret мусять існувати,
-# коли Jenkins стартує (інакше helm_release чекатиме Pod, якому нічого підключити).
+# На відміну від лекції namespace і ServiceAccount створюємо до Helm-релізу
 resource "kubernetes_namespace_v1" "jenkins" {
   metadata {
     name = var.namespace
   }
 }
 
-# Клас сховища для диска Jenkins (gp3). Не робимо його default,
-# бо в EKS уже є стандартний gp2, а два default-класи створюють плутанину.
+# Не default: в EKS уже є gp2
 resource "kubernetes_storage_class_v1" "ebs" {
   metadata {
     name = "ebs-sc"
@@ -27,7 +25,6 @@ resource "kubernetes_storage_class_v1" "ebs" {
   }
 }
 
-# IRSA: роль для агентів (Kaniko), що пушать образи в ECR без жодних ключів.
 resource "aws_iam_role" "jenkins_kaniko" {
   name = "${var.cluster_name}-jenkins-kaniko-role"
 
@@ -55,13 +52,12 @@ resource "aws_iam_role_policy" "jenkins_ecr" {
     Version = "2012-10-17"
     Statement = [
       {
-        # Токен для входу в ECR видається на весь акаунт, тому тут "*".
         Effect   = "Allow"
+        # Токен ECR видається на весь акаунт, решта прав лише на наш репозиторій
         Action   = ["ecr:GetAuthorizationToken"]
         Resource = "*"
       },
       {
-        # Решта дій дозволена лише для нашого репозиторію.
         Effect = "Allow"
         Action = [
           "ecr:BatchCheckLayerAvailability",
@@ -79,7 +75,6 @@ resource "aws_iam_role_policy" "jenkins_ecr" {
   })
 }
 
-# ServiceAccount агентів: його ім'я вказуємо в Jenkinsfile (serviceAccountName: jenkins-sa).
 resource "kubernetes_service_account_v1" "jenkins_agent" {
   metadata {
     name      = "jenkins-sa"
@@ -91,8 +86,6 @@ resource "kubernetes_service_account_v1" "jenkins_agent" {
   }
 }
 
-# Токен GitHub потрапляє в Jenkins через Secret, а не через Git.
-# Ключі стають доступними в JCasC як ${github-credentials-username} і ${github-credentials-token}.
 resource "kubernetes_secret_v1" "github" {
   metadata {
     name      = "github-credentials"
@@ -112,7 +105,7 @@ resource "helm_release" "jenkins" {
   chart      = "jenkins"
   version    = var.chart_version
 
-  # Перший старт Jenkins ставить плагіни і може тривати довше за стандартні 5 хвилин.
+  # Перший старт із плагінами довший за стандартні 5 хв
   timeout = 900
 
   values = [file("${path.module}/values.yaml")]

@@ -1,4 +1,3 @@
-# 1) Сам Argo CD: після цього в кластері з'являється тип ресурсу Application.
 resource "helm_release" "argo_cd" {
   name       = var.name
   namespace  = var.namespace
@@ -12,8 +11,6 @@ resource "helm_release" "argo_cd" {
   values = [file("${path.module}/values.yaml")]
 }
 
-# 2) Наш чарт зі списком Application і доступом до Git (папка charts/).
-# Його власні значення беруться з charts/values.yaml, токен приходить окремо.
 resource "helm_release" "argo_apps" {
   name             = "${var.name}-apps"
   chart            = "${path.module}/charts"

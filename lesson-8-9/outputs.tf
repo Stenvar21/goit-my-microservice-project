@@ -62,3 +62,38 @@ output "eks_node_group_name" {
   description = "Name of the EKS managed node group"
   value       = module.eks.node_group_name
 }
+
+output "jenkins_namespace" {
+  description = "Namespace where Jenkins is installed"
+  value       = module.jenkins.jenkins_namespace
+}
+
+output "jenkins_url_command" {
+  description = "Command to get the Jenkins address (open it over http)"
+  value       = module.jenkins.jenkins_url_command
+}
+
+output "jenkins_admin_password_command" {
+  description = "Command to get the generated Jenkins admin password (user: admin)"
+  value       = module.jenkins.jenkins_admin_password_command
+}
+
+output "jenkins_kaniko_role_arn" {
+  description = "IAM role assumed by Jenkins agents (IRSA) to push to ECR"
+  value       = module.jenkins.jenkins_kaniko_role_arn
+}
+
+output "argo_cd_namespace" {
+  description = "Namespace where Argo CD is installed"
+  value       = module.argo_cd.argo_cd_namespace
+}
+
+output "argo_cd_url_command" {
+  description = "Command to get the Argo CD UI address (open it over https)"
+  value       = module.argo_cd.argo_cd_url_command
+}
+
+output "argo_cd_admin_password_command" {
+  description = "Command to get the initial Argo CD admin password (user: admin)"
+  value       = module.argo_cd.argo_cd_admin_password_command
+}

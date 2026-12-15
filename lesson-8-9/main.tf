@@ -6,6 +6,14 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.17"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.38"
+    }
   }
 }
 
@@ -40,4 +48,52 @@ module "eks" {
   kubernetes_version = "1.36"
   subnet_ids         = module.vpc.private_subnets
   node_instance_type = "m7i-flex.large"
+}
+
+# Назва з виводу модуля eks: читання відкладається до створення кластера
+data "aws_eks_cluster" "eks" {
+  name = module.eks.cluster_name
+}
+
+# Токен щоразу свіжий через AWS CLI (токен з data-source живе лише ~15 хв)
+provider "helm" {
+  kubernetes {
+    host                   = data.aws_eks_cluster.eks.endpoint
+    cluster_ca_certificate = base64decode(data.aws_eks_cluster.eks.certificate_authority[0].data)
+
+    exec {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", data.aws_eks_cluster.eks.name, "--region", "us-west-2"]
+    }
+  }
+}
+
+provider "kubernetes" {
+  host                   = data.aws_eks_cluster.eks.endpoint
+  cluster_ca_certificate = base64decode(data.aws_eks_cluster.eks.certificate_authority[0].data)
+
+  exec {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "aws"
+    args        = ["eks", "get-token", "--cluster-name", data.aws_eks_cluster.eks.name, "--region", "us-west-2"]
+  }
+}
+
+module "jenkins" {
+  source             = "./modules/jenkins"
+  cluster_name       = module.eks.cluster_name
+  oidc_provider_arn  = module.eks.oidc_provider_arn
+  oidc_provider_url  = module.eks.oidc_provider_url
+  ecr_repository_arn = module.ecr.repository_arn
+  github_token       = var.github_token
+
+  depends_on = [module.eks]
+}
+
+module "argo_cd" {
+  source       = "./modules/argo_cd"
+  github_token = var.github_token
+
+  depends_on = [module.eks]
 }

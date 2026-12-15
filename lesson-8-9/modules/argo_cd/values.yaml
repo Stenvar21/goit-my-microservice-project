@@ -1,10 +1,8 @@
-# Налаштування чарта argo-cd (не плутати з charts/values.yaml, там наші застосунки)
-
 server:
   service:
     type: LoadBalancer
 
-# Для навчального кластера зайве: економимо пам'ять на вузлах
+# Dex і notifications вимкнено, щоб не витрачати пам'ять вузлів
 dex:
   enabled: false
 

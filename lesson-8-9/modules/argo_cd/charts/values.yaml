@@ -1,13 +1,11 @@
-# Токен GitHub сюди не пишемо: його передає Terraform (set_sensitive)
+# Токен передає Terraform, у Git його немає
 githubToken: ""
 
-# Репозиторії, до яких Argo CD має доступ
 repositories:
   - name: django-chart
     url: https://github.com/Stenvar21/goit-django-chart.git
     username: Stenvar21
 
-# Застосунки, за якими стежить Argo CD
 applications:
   - name: django-app
     project: default
