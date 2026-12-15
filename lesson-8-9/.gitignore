@@ -3,3 +3,8 @@
 *.tfstate.*
 crash.log
 .DS_Store
+
+.env
+__pycache__/
+*.pyc
+.venv/
