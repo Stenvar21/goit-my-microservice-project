@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  repository: 372083591892.dkr.ecr.us-west-2.amazonaws.com/lesson-7-ecr
+  repository: 372083591892.dkr.ecr.us-west-2.amazonaws.com/lesson-8-9-ecr
   tag: v1
   pullPolicy: IfNotPresent
 
@@ -29,8 +29,10 @@ config:
   POSTGRES_PORT: "5432"
   POSTGRES_USER: django_user
   POSTGRES_DB: django_db
-  POSTGRES_PASSWORD: change_me
   DJANGO_ALLOWED_HOSTS: "*"
+
+secret:
+  POSTGRES_PASSWORD: change_me
 
 db:
   enabled: true
