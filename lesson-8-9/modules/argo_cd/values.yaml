@@ -1,0 +1,12 @@
+# Налаштування чарта argo-cd (не плутати з charts/values.yaml, там наші застосунки)
+
+server:
+  service:
+    type: LoadBalancer
+
+# Для навчального кластера зайве: економимо пам'ять на вузлах
+dex:
+  enabled: false
+
+notifications:
+  enabled: false
