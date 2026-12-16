@@ -190,5 +190,3 @@ terraform init -migrate-state                       # yes
 terraform destroy                                   # бакет і таблиця DynamoDB
 mv backend.tf.off backend.tf
 ```
-
-Після здачі роботи токен GitHub варто відкликати.
