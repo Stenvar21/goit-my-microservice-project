@@ -50,9 +50,10 @@ module "eks" {
   node_instance_type = "m7i-flex.large"
 }
 
-# Назва з виводу модуля eks: читання відкладається до створення кластера
+# depends_on відкладає читання до створення кластера (ім'я відоме вже на plan)
 data "aws_eks_cluster" "eks" {
-  name = module.eks.cluster_name
+  name       = module.eks.cluster_name
+  depends_on = [module.eks]
 }
 
 # Токен щоразу свіжий через AWS CLI (токен з data-source живе лише ~15 хв)
