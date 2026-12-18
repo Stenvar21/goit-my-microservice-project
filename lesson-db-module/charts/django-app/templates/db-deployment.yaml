@@ -24,7 +24,7 @@ spec:
             - configMapRef:
                 name: {{ .Release.Name }}-config
             - secretRef:
-                name: {{ .Release.Name }}-secret
+                name: {{ .Values.existingSecret | default (printf "%s-secret" .Release.Name) }}
           readinessProbe:
             exec:
               command:

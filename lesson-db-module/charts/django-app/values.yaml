@@ -32,8 +32,13 @@ config:
   DJANGO_ALLOWED_HOSTS: "*"
   DJANGO_DEBUG: "true"
 
+# Name of a Secret created outside Git (in this project Terraform creates django-app-db with the RDS connection data).
+# When empty, the chart renders its own Secret from `secret` below
+existingSecret: ""
+
+# Used only when existingSecret is empty. Pass the password at install time: --set secret.POSTGRES_PASSWORD=...
 secret:
-  POSTGRES_PASSWORD: change_me
+  POSTGRES_PASSWORD: ""
 
 db:
   enabled: true

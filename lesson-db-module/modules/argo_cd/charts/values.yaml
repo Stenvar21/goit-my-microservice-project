@@ -13,6 +13,12 @@ applications:
       repoURL: https://github.com/Stenvar21/goit-django-chart.git
       path: charts/django-app
       targetRevision: main
+      # Terraform creates the Secret django-app-db with the RDS connection data, so the password is not in Git
+      helm:
+        valuesObject:
+          existingSecret: django-app-db
+          db:
+            enabled: false
     destination:
       server: https://kubernetes.default.svc
       namespace: default

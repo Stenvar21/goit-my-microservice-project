@@ -124,6 +124,30 @@ provider "kubernetes" {
   }
 }
 
+module "metrics_server" {
+  source = "./modules/metrics_server"
+
+  depends_on = [module.eks]
+}
+
+# Connection data of the database for Django. The password never goes to Git, it lives only in Terraform state and in this Secret
+resource "kubernetes_secret_v1" "django_db" {
+  metadata {
+    name      = "django-app-db"
+    namespace = "default"
+  }
+
+  data = {
+    POSTGRES_HOST     = module.rds.endpoint
+    POSTGRES_PORT     = tostring(module.rds.port)
+    POSTGRES_DB       = module.rds.db_name
+    POSTGRES_USER     = module.rds.username
+    POSTGRES_PASSWORD = var.db_password
+  }
+
+  depends_on = [module.eks]
+}
+
 module "jenkins" {
   source             = "./modules/jenkins"
   cluster_name       = module.eks.cluster_name
@@ -139,5 +163,5 @@ module "argo_cd" {
   source       = "./modules/argo_cd"
   github_token = var.github_token
 
-  depends_on = [module.eks]
+  depends_on = [module.eks, kubernetes_secret_v1.django_db]
 }

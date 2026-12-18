@@ -13,6 +13,10 @@ spec:
     repoURL: {{ .source.repoURL | quote }}
     path: {{ .source.path | quote }}
     targetRevision: {{ .source.targetRevision | default "main" | quote }}
+    {{- with .source.helm }}
+    helm:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
   destination:
     server: {{ .destination.server | quote }}
     namespace: {{ .destination.namespace | quote }}
