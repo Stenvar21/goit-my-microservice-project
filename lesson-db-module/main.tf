@@ -54,7 +54,8 @@ module "rds" {
   aurora_replica_count          = 1
 
   # --- Common ---
-  instance_class          = "db.t3.medium"
+  # Aurora PostgreSQL has no micro class; the free plan allows only db.t3.micro for RDS
+  instance_class          = var.use_aurora ? "db.t3.medium" : "db.t3.micro"
   allocated_storage       = 20
   db_name                 = "myapp"
   username                = "dbadmin"
@@ -64,7 +65,7 @@ module "rds" {
   subnet_public_ids       = module.vpc.public_subnets
   publicly_accessible     = false
   multi_az                = false
-  backup_retention_period = 7
+  backup_retention_period = 1
 
   parameters = {
     max_connections = "200"
