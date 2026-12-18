@@ -3,3 +3,9 @@ variable "github_token" {
   type        = string
   sensitive   = true
 }
+
+variable "db_password" {
+  description = "Master password of the database. Pass via TF_VAR_db_password, never commit"
+  type        = string
+  sensitive   = true
+}

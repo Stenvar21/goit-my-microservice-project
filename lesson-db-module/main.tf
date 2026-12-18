@@ -36,6 +36,48 @@ module "vpc" {
   vpc_name           = "lesson-db-module-vpc"
 }
 
+module "rds" {
+  source = "./modules/rds"
+
+  name       = "lesson-db-module-db"
+  use_aurora = false
+
+  # --- RDS only ---
+  engine                     = "postgres"
+  engine_version             = "17.12"
+  parameter_group_family_rds = "postgres17"
+
+  # --- Aurora only ---
+  engine_cluster                = "aurora-postgresql"
+  engine_version_cluster        = "17.12"
+  parameter_group_family_aurora = "aurora-postgresql17"
+  aurora_replica_count          = 1
+
+  # --- Common ---
+  instance_class          = "db.t3.medium"
+  allocated_storage       = 20
+  db_name                 = "myapp"
+  username                = "dbadmin"
+  password                = var.db_password
+  vpc_id                  = module.vpc.vpc_id
+  subnet_private_ids      = module.vpc.private_subnets
+  subnet_public_ids       = module.vpc.public_subnets
+  publicly_accessible     = false
+  multi_az                = false
+  backup_retention_period = 7
+
+  parameters = {
+    max_connections = "200"
+    log_statement   = "ddl"
+    work_mem        = "4096"
+  }
+
+  tags = {
+    Environment = "dev"
+    Project     = "lesson-db-module"
+  }
+}
+
 module "ecr" {
   source       = "./modules/ecr"
   ecr_name     = "lesson-db-module-ecr"

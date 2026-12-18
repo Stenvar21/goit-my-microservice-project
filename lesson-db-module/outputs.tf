@@ -97,3 +97,28 @@ output "argo_cd_admin_password_command" {
   description = "Command to get the initial Argo CD admin password (user: admin)"
   value       = module.argo_cd.argo_cd_admin_password_command
 }
+
+output "rds_endpoint" {
+  description = "Address to connect to the database (instance address or Aurora writer endpoint)"
+  value       = module.rds.endpoint
+}
+
+output "rds_reader_endpoint" {
+  description = "Aurora reader endpoint, null for a standard RDS instance"
+  value       = module.rds.reader_endpoint
+}
+
+output "rds_port" {
+  description = "Port of the database"
+  value       = module.rds.port
+}
+
+output "rds_security_group_id" {
+  description = "ID of the security group of the database"
+  value       = module.rds.security_group_id
+}
+
+output "rds_parameter_group_name" {
+  description = "Name of the DB parameter group"
+  value       = module.rds.parameter_group_name
+}
