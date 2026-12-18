@@ -8,12 +8,13 @@ spec:
   serviceAccountName: jenkins-sa
   containers:
     - name: kaniko
-      image: registry.gitlab.com/gitlab-ci-utils/container-images/kaniko:debug
+      # kaniko v1.25.25 (Chainguard fork), pinned by digest: the registry has no versioned debug tag
+      image: registry.gitlab.com/gitlab-ci-utils/container-images/kaniko:debug@sha256:93c5be96c2684982b898cc6f0812a8667f51e469a532dbb87182a3be8d57771f
       command:
         - /busybox/cat
       tty: true
     - name: git
-      image: alpine/git
+      image: alpine/git:v2.56.1
       command:
         - cat
       tty: true
