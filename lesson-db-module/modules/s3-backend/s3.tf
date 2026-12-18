@@ -4,7 +4,7 @@ resource "aws_s3_bucket" "terraform_state" {
 
   tags = {
     Name        = "Terraform State Bucket"
-    Environment = "lesson-8-9"
+    Environment = "lesson-db-module"
   }
 }
 

@@ -1,7 +1,7 @@
 replicaCount: 1
 
 image:
-  repository: 372083591892.dkr.ecr.us-west-2.amazonaws.com/lesson-8-9-ecr
+  repository: 372083591892.dkr.ecr.us-west-2.amazonaws.com/lesson-db-module-ecr
   tag: v1
   pullPolicy: IfNotPresent
 

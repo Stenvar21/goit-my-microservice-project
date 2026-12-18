@@ -23,7 +23,7 @@ spec:
 
   environment {
     ECR_REGISTRY = "372083591892.dkr.ecr.us-west-2.amazonaws.com"
-    IMAGE_NAME   = "lesson-8-9-ecr"
+    IMAGE_NAME   = "lesson-db-module-ecr"
     IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
     CHART_REPO   = "github.com/Stenvar21/goit-django-chart.git"
     COMMIT_EMAIL = "jenkins@localhost"
@@ -36,7 +36,7 @@ spec:
         container('kaniko') {
           sh '''
             /kaniko/executor \
-              --context=dir://$WORKSPACE/lesson-8-9/django \
+              --context=dir://$WORKSPACE/lesson-db-module/django \
               --dockerfile=Dockerfile \
               --destination=$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG
           '''

@@ -33,18 +33,18 @@ module "vpc" {
   public_subnets     = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
   private_subnets    = ["10.0.4.0/24", "10.0.5.0/24", "10.0.6.0/24"]
   availability_zones = ["us-west-2a", "us-west-2b", "us-west-2c"]
-  vpc_name           = "lesson-8-9-vpc"
+  vpc_name           = "lesson-db-module-vpc"
 }
 
 module "ecr" {
   source       = "./modules/ecr"
-  ecr_name     = "lesson-8-9-ecr"
+  ecr_name     = "lesson-db-module-ecr"
   scan_on_push = true
 }
 
 module "eks" {
   source             = "./modules/eks"
-  cluster_name       = "lesson-8-9-eks"
+  cluster_name       = "lesson-db-module-eks"
   kubernetes_version = "1.36"
   subnet_ids         = module.vpc.private_subnets
   node_instance_type = "m7i-flex.large"
