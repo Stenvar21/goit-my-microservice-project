@@ -24,13 +24,23 @@ spec:
   environment {
     ECR_REGISTRY = "372083591892.dkr.ecr.us-west-2.amazonaws.com"
     IMAGE_NAME   = "lesson-db-module-ecr"
-    IMAGE_TAG    = "v1.0.${BUILD_NUMBER}"
     CHART_REPO   = "github.com/Stenvar21/goit-django-chart.git"
     COMMIT_EMAIL = "jenkins@localhost"
     COMMIT_NAME  = "jenkins"
   }
 
   stages {
+    // The tag gets the short commit SHA, so a reinstalled Jenkins (BUILD_NUMBER starts from 1 again)
+    // cannot collide with a tag that already exists in the IMMUTABLE ECR repository
+    stage('Prepare Image Tag') {
+      steps {
+        script {
+          def sha = (env.GIT_COMMIT ?: 'nosha').take(7)
+          env.IMAGE_TAG = "v1.0.${env.BUILD_NUMBER}-${sha}"
+        }
+      }
+    }
+
     stage('Build & Push Docker Image') {
       steps {
         container('kaniko') {
