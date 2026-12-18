@@ -1,5 +1,5 @@
 variable "github_token" {
-  description = "GitHub fine-grained token (Contents: read/write on the app and chart repos). Pass via TF_VAR_github_token, never commit"
+  description = "GitHub fine-grained token: Contents read and write on the chart repo goit-django-chart, read on the app repo goit-my-microservice-project. Pass via TF_VAR_github_token, never commit"
   type        = string
   sensitive   = true
 }
