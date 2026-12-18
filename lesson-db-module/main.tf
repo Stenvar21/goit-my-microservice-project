@@ -40,7 +40,7 @@ module "rds" {
   source = "./modules/rds"
 
   name       = "lesson-db-module-db"
-  use_aurora = false
+  use_aurora = var.use_aurora
 
   # --- RDS only ---
   engine                     = "postgres"

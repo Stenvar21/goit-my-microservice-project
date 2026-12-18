@@ -9,3 +9,9 @@ variable "db_password" {
   type        = string
   sensitive   = true
 }
+
+variable "use_aurora" {
+  description = "true creates an Aurora cluster, false creates a standard RDS instance. Switch with -var use_aurora=true"
+  type        = bool
+  default     = false
+}
