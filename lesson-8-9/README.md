@@ -58,7 +58,7 @@ lesson-8-9/
 
 ### GitHub-токен
 
-Jenkins пушить у `goit-django-chart`, а Argo CD читає з нього, тому потрібен токен. Права: `Contents: Read and write` тільки на репозиторій `goit-django-chart`.
+Jenkins пушить у `goit-django-chart`, а Argo CD читає з нього, тому потрібен токен. Права: `Contents: Read and write` на `goit-django-chart` (запис тегу) і доступ на читання до `goit-my-microservice-project` (Jenkins клонує з нього `Jenkinsfile`, якщо репозиторій приватний).
 
 Токен передається лише через змінну середовища і ніде не записується у файли:
 
