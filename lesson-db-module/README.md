@@ -1,118 +1,54 @@
-# lesson-db-module: універсальний Terraform-модуль `rds` (RDS або Aurora)
+# RDS-модуль для Terraform: звичайна RDS або Aurora (lesson-db-module)
 
-Модуль `modules/rds` створює **звичайну RDS-базу** (PostgreSQL, MySQL, MariaDB) або **Aurora-кластер** залежно від одного прапорця `use_aurora`. В обох режимах він сам створює DB Subnet Group, Security Group і Parameter Group. Регіон `us-west-2`.
+Модуль `modules/rds` створює **звичайну RDS-базу** або **Aurora-кластер** залежно від прапорця `use_aurora`. У будь-якому режимі він створює DB Subnet Group, Security Group і Parameter Group (`max_connections`, `log_statement`, `work_mem`). Регіон `us-west-2`.
 
-Модуль входить у повний проєкт (VPC, ECR, EKS, Jenkins, Argo CD). Усе це лишилося з ДЗ 8-9, а нове в цьому ДЗ лише модуль `rds`.
+Модуль вбудований у проєкт з ДЗ 8-9 (VPC, ECR, EKS, Jenkins, Argo CD): Django в EKS працює з цією базою, а пароль бази передається через Secret, створений Terraform, а не через Git.
 
-## Що перевірено і як
-
-| Режим | Перевірка |
-|---|---|
-| `use_aurora = false` (звичайна RDS) | **Реальний `apply` в AWS**: база `available`, `postgres 17.12`, приватна, зашифрована, параметри застосовані (`max_connections`, `log_statement`, `work_mem` з джерелом `user`), після перевірки `destroy` |
-| `use_aurora = true` (Aurora) | `terraform validate` і `terraform plan` (27 ресурсів, жодного `aws_db_instance`). **Реальний `apply` не виконано**: акаунт на безкоштовному плані AWS, який відхиляє Aurora-кластер без `WithExpressConfiguration` (`FreeTierRestrictionError`). Див. розділ «Безкоштовний план AWS» |
-
-Спільні частини (subnet group, security group, `dynamic`-параметри) пройшли реальний запуск у режимі RDS. Aurora-специфічні ресурси не перевірялись у живому AWS: на платному акаунті це перша перевірка, яку варто виконати.
-
-## Структура проєкту
+## Структура модуля
 
 ```
-lesson-db-module/
-├── main.tf              # провайдери і виклик модулів (у тому числі rds)
-├── backend.tf           # бекенд стейту (S3 + DynamoDB)
-├── variables.tf         # змінні кореня: db_password, github_token, use_aurora
-├── outputs.tf           # виходи, зокрема rds_endpoint
-├── Jenkinsfile          # pipeline: Kaniko -> ECR -> оновлення тегу в чарті
-├── django/              # код застосунку і Dockerfile
-├── charts/django-app/   # приклад чарту (див. розділ про чарт)
-└── modules/
-    ├── s3-backend/      # S3 + DynamoDB для стейту
-    ├── vpc/             # VPC, підмережі, NAT
-    ├── ecr/             # репозиторій образів
-    ├── eks/             # кластер Kubernetes
-    ├── rds/             # <-- модуль цього ДЗ
-    │   ├── rds.tf       # звичайна RDS: aws_db_instance + parameter group
-    │   ├── aurora.tf    # Aurora: cluster, writer, readers, parameter groups
-    │   ├── shared.tf    # спільне: subnet group, security group
-    │   ├── variables.tf # змінні з типами, описами й дефолтами
-    │   └── outputs.tf
-    ├── jenkins/         # Jenkins через Helm
-    └── argo_cd/         # Argo CD через Helm
+modules/rds/
+├── rds.tf        # звичайна RDS: aws_db_instance + parameter group
+├── aurora.tf     # Aurora: cluster, writer, readers, parameter groups
+├── shared.tf     # спільне: subnet group, security group
+├── variables.tf  # змінні з типами, описами й дефолтами
+└── outputs.tf
 ```
-
-## Що створює модуль
 
 | Ресурс | `use_aurora = false` | `use_aurora = true` |
 |---|---|---|
-| `aws_db_subnet_group.default` | так | так |
-| `aws_security_group.rds` | так | так |
-| `aws_db_parameter_group.standard` + `aws_db_instance.standard` | так | ні |
-| `aws_rds_cluster_parameter_group.aurora` | ні | так |
+| `aws_db_subnet_group`, `aws_security_group` | так | так |
+| `aws_db_parameter_group.standard` + `aws_db_instance` | так | ні |
+| `aws_rds_cluster` + cluster parameter group | ні | так |
 | `aws_db_parameter_group.aurora` (параметри інстансів) | ні | так |
-| `aws_rds_cluster.aurora` | ні | так |
-| `aws_rds_cluster_instance.aurora_writer` | ні | так (1) |
-| `aws_rds_cluster_instance.aurora_readers` | ні | так (`aurora_replica_count`) |
-
-Перемикач працює через `count = var.use_aurora ? 1 : 0` (і навпаки для звичайної RDS), тому в кожному режимі існує лише потрібний набір ресурсів.
+| `aws_rds_cluster_instance`: writer + readers | ні | так (`aurora_replica_count`) |
 
 ## Приклад використання
-
-Так модуль підключений у `main.tf` цього проєкту:
 
 ```hcl
 module "rds" {
   source = "./modules/rds"
 
   name       = "lesson-db-module-db"
-  use_aurora = var.use_aurora
+  use_aurora = false            # true = Aurora-кластер
 
-  # --- RDS only ---
   engine                     = "postgres"
   engine_version             = "17.12"
   parameter_group_family_rds = "postgres17"
 
-  # --- Aurora only ---
-  engine_cluster                = "aurora-postgresql"
-  engine_version_cluster        = "17.12"
-  parameter_group_family_aurora = "aurora-postgresql17"
-  aurora_replica_count          = 1
-
-  # --- Common ---
-  # Aurora PostgreSQL has no micro class; the free plan allows only db.t3.micro for RDS
-  instance_class          = var.use_aurora ? "db.t3.medium" : "db.t3.micro"
-  allocated_storage       = 20
-  db_name                 = "myapp"
-  username                = "dbadmin"
-  password                = var.db_password
-  vpc_id                  = module.vpc.vpc_id
-  subnet_private_ids      = module.vpc.private_subnets
-  subnet_public_ids       = module.vpc.public_subnets
-  publicly_accessible     = false
-  multi_az                = false
-  backup_retention_period = 1
+  instance_class     = "db.t3.micro"
+  db_name            = "myapp"
+  username           = "dbadmin"
+  password           = var.db_password    # TF_VAR_db_password
+  vpc_id             = module.vpc.vpc_id
+  subnet_private_ids = module.vpc.private_subnets
+  multi_az           = false
 
   parameters = {
     max_connections = "200"
     log_statement   = "ddl"
     work_mem        = "4096"
   }
-
-  tags = {
-    Environment = "dev"
-    Project     = "lesson-db-module"
-  }
-}
-```
-
-Мінімальний виклик (решта значень бере дефолти з таблиці нижче):
-
-```hcl
-module "rds" {
-  source = "./modules/rds"
-
-  name               = "myapp-db"
-  password           = var.db_password
-  vpc_id             = module.vpc.vpc_id
-  subnet_private_ids = module.vpc.private_subnets
 }
 ```
 
@@ -147,8 +83,6 @@ module "rds" {
 | `cluster_parameters` | `map(string)` | `{}` | Aurora only: cluster-level parameters, for example rds.force_ssl |
 | `tags` | `map(string)` | `{}` | Tags added to all resources of the module |
 
-Дефолти `db.t3.medium` і `17.12` підходять для звичайного платного акаунта. Для безкоштовного плану в кореневому `main.tf` задано `db.t3.micro` і `backup_retention_period = 1` (див. розділ про безкоштовний план).
-
 ## Виходи модуля
 
 | Вихід | Опис |
@@ -162,149 +96,90 @@ module "rds" {
 | `subnet_group_name` | Name of the DB subnet group |
 | `parameter_group_name` | Name of the DB parameter group |
 
-Пароль не виводиться ніде. У кореневому `outputs.tf` ці виходи доступні з префіксом `rds_` (`rds_endpoint`, `rds_reader_endpoint`, `rds_port`, `rds_security_group_id`, `rds_parameter_group_name`).
+## Як змінити тип БД, двигун, клас інстансу
 
-## Як змінити тип БД, двигун, клас інстансу та інше
-
-**Звичайна RDS чи Aurora.** Прапорець `use_aurora` у модулі, а в корені змінна `use_aurora` (за замовчуванням `false`):
-
-```bash
-terraform apply -var use_aurora=true -target=module.vpc -target=module.rds
-```
-
-Якщо база вже існує в іншому режимі, Terraform знищить один набір ресурсів і створить інший (дані не переносяться).
-
-**Версія двигуна.** Список доступних версій у регіоні (версії з лекцій можуть бути вже зняті з підтримки):
-
-```bash
-aws rds describe-db-engine-versions --engine postgres --region us-west-2 --query 'DBEngineVersions[-8:].[EngineVersion,DBParameterGroupFamily]' --output table
-aws rds describe-db-engine-versions --engine aurora-postgresql --region us-west-2 --query 'DBEngineVersions[-8:].[EngineVersion,DBParameterGroupFamily]' --output table
-```
-
-Версія і сімейство параметр-групи мають збігатися. Для PostgreSQL 18 це `engine_version = "18.x"` із `parameter_group_family_rds = "postgres18"` (RDS) та `engine_version_cluster = "18.x"` із `parameter_group_family_aurora = "aurora-postgresql18"` (Aurora).
-
-**Двигун.**
-- Звичайна RDS: `engine = "postgres"`, `"mysql"` або `"mariadb"`, плюс відповідні `engine_version` і `parameter_group_family_rds` (для MySQL, наприклад, `mysql8.4`).
-- Aurora: `engine_cluster = "aurora-postgresql"` або `"aurora-mysql"`, плюс `engine_version_cluster` і `parameter_group_family_aurora`.
-- Порт Security Group підбирається автоматично за двигуном (3306 для MySQL і MariaDB, інакше 5432).
-- Змінна `parameters` за замовчуванням містить параметри PostgreSQL (`log_statement`, `work_mem`), яких немає в MySQL. Для MySQL задайте свою мапу, наприклад `parameters = { max_connections = "200" }`.
-
-**Клас інстансу.** `instance_class` задає клас для RDS-інстанса або для всіх Aurora-інстансів. Aurora PostgreSQL вимагає `db.t3.medium` чи більше (`micro` недоступний).
-
-**Решта.**
-- `multi_az = true`: standby в іншій зоні (лише звичайна RDS; Aurora отримує це від readers).
-- `aurora_replica_count`: кількість readers (0 = лише writer).
-- `allocated_storage`: GiB для звичайної RDS (Aurora росте сама).
-- `publicly_accessible = true`: база стає доступною з інтернету. Тоді обов'язково обмежте `allowed_cidr_blocks`, інакше доступ має лише CIDR самої VPC (за замовчуванням порожній список означає саме це).
-- `parameters` і `cluster_parameters`: довільні параметри. Статичні (наприклад `max_connections`) діють після перезавантаження, тому для них `apply_method = "pending-reboot"`.
-- `skip_final_snapshot = false` і `deletion_protection = true` для продакшену.
+- **RDS чи Aurora:** `use_aurora = true` (у корені `terraform apply -var use_aurora=true`). Terraform знищить один набір ресурсів і створить інший, дані не переносяться. Для Aurora задаються `engine_cluster`, `engine_version_cluster`, `parameter_group_family_aurora`.
+- **Двигун:** `engine = "postgres"`, `"mysql"` або `"mariadb"` (Aurora: `"aurora-postgresql"` або `"aurora-mysql"`). Порт Security Group підбирається сам (3306 або 5432). Для MySQL задайте свою мапу `parameters`, бо `log_statement` і `work_mem` є лише в PostgreSQL.
+- **Версія:** разом із сімейством параметр-групи, наприклад `"18.x"` і `postgres18`. Доступні версії: `aws rds describe-db-engine-versions --engine postgres --query 'DBEngineVersions[-8:].[EngineVersion,DBParameterGroupFamily]' --output table`.
+- **Клас інстансу:** `instance_class`. Aurora PostgreSQL вимагає щонайменше `db.t3.medium`.
+- **Решта:** `multi_az`, `aurora_replica_count`, `allocated_storage`, `publicly_accessible` (тоді обмежте `allowed_cidr_blocks`), для продакшену `skip_final_snapshot = false` і `deletion_protection = true`.
 
 ## Як запустити
 
-Потрібні Terraform 1.5+, AWS CLI з робочим входом (`aws sts get-caller-identity`; якщо `aws login` дає 400, спершу увійдіть у консоль AWS в тому ж браузері або скористайтеся `aws login --remote`), `kubectl` і `helm` (лише для повного проєкту).
-
-Секрети передаються змінними середовища й ніде не записуються у файли:
+Секрети передаються лише змінними середовища:
 
 ```bash
-read -rs TF_VAR_db_password; export TF_VAR_db_password     # 8+ символів, без пробілів і / @ "
-read -rs TF_VAR_github_token; export TF_VAR_github_token   # справжній токен потрібен лише для Jenkins і Argo CD
+read -rs TF_VAR_db_password; export TF_VAR_db_password    # 8+ символів, без пробілів і / @ "
+read -rs TF_VAR_github_token; export TF_VAR_github_token  # для Jenkins і Argo CD
 ```
 
-### Лише база даних (VPC + RDS)
+Токен GitHub: GitHub fine-grained token: Contents read and write on the chart repo goit-django-chart, read on the app repo goit-my-microservice-project. Pass via TF_VAR_github_token, never commit
 
-Це найдешевша перевірка модуля. Якщо Jenkins і Argo CD не потрібні, токен GitHub можна задати формально: `export TF_VAR_github_token=unused` (Terraform вимагає значення змінної, хоча в цьому запуску вона не використовується).
-
-Бакет для стейту створюється самим проєктом, тому перший запуск іде в такому порядку:
+Перший запуск (бакет для стейту створює сам проєкт):
 
 ```bash
 cd lesson-db-module
-mv backend.tf backend.tf.off                              # 1. тимчасово вимикаємо бекенд
-terraform init
-terraform apply -target=module.s3_backend                 # 2. створюємо бакет і таблицю
-mv backend.tf.off backend.tf                              # 3. повертаємо бекенд
-terraform init -migrate-state                             # 4. переносимо стейт у S3 (yes)
-terraform apply -target=module.vpc -target=module.rds     # 5. мережа і база (близько 10 хвилин)
+mv backend.tf backend.tf.off && terraform init
+terraform apply -target=module.s3_backend          # бакет і таблиця
+mv backend.tf.off backend.tf && terraform init -migrate-state
+terraform apply                                    # 49 ресурсів, ~16 хвилин
+# або лише мережа й база: terraform apply -target=module.vpc -target=module.rds
 ```
 
-Перевірка бази (читання, нічого не змінює):
+Після чистого `apply` ECR порожній, тому поди Django у `ImagePullBackOff` до першої збірки в Jenkins (**Build Now**). Тег образу `v1.0.<N>-<sha>`: SHA потрібен, бо теги в ECR `IMMUTABLE`.
+
+## Як перевірити
 
 ```bash
-aws rds describe-db-instances --db-instance-identifier lesson-db-module-db --region us-west-2 \
-  --query 'DBInstances[0].{Status:DBInstanceStatus,Engine:Engine,Version:EngineVersion,Class:DBInstanceClass,Public:PubliclyAccessible,Encrypted:StorageEncrypted,ParamStatus:DBParameterGroups[0].ParameterApplyStatus}' --output table
-aws rds describe-db-parameters --db-parameter-group-name lesson-db-module-db-rds-params --region us-west-2 \
-  --query "Parameters[?ParameterName=='max_connections' || ParameterName=='log_statement' || ParameterName=='work_mem'].[ParameterName,ParameterValue,Source]" --output table
+aws rds describe-db-instances --db-instance-identifier lesson-db-module-db \
+  --query 'DBInstances[0].{Status:DBInstanceStatus,Version:EngineVersion,Class:DBInstanceClass,Public:PubliclyAccessible}' --output table
+aws eks update-kubeconfig --name lesson-db-module-eks
+kubectl -n argocd get applications                       # django-app: Synced / Healthy
+kubectl exec deploy/django-app-django -- python manage.py migrate   # міграції в RDS
+kubectl get hpa                                          # cpu: N%/70%
 ```
 
-База **приватна** (`publicly_accessible = false`), тому з ноутбука до неї не підключитися. Підключатися можна з Pod-а в EKS або з машини всередині VPC за адресою з виходу `rds_endpoint`.
+![Jenkins](docs/jenkins-builds.png)
 
-### Повний проєкт (EKS, Jenkins, Argo CD)
+## Що перевірено
 
-Після кроків 1-4 вище виконайте `terraform plan` і `terraform apply` без `-target`, зі справжнім токеном GitHub. Створюються VPC, ECR, EKS, EBS CSI драйвер, Jenkins, Argo CD, Application `django-app` і база. Детальні кроки перевірки Jenkins job та Argo CD (команди для адрес і паролів, `metrics-server`, скріншоти) лишаються в README гілки `lesson-8-9`, щоб не дублювати їх тут.
+| Що | Результат |
+|---|---|
+| Звичайна RDS | Реальний `apply`: `postgres 17.12`, приватна, зашифрована, параметри застосовані |
+| Повний проєкт | Реальний `apply`: Jenkins зібрав образи `v1.0.1-cec0d59` і `v1.0.2-cec0d59`, Argo CD `Synced/Healthy`, `migrate` пройшов у RDS, HPA бачить метрики. Потім `destroy`, акаунт порожній |
+| Aurora | Лише `validate` і `plan` (27 ресурсів). Реальний `apply` відхилив безкоштовний план AWS, див. нижче |
 
-**Важливо про перший запуск.** Після чистого `apply` репозиторій ECR порожній, а чарт посилається на тег із попереднього запуску, тому Pod-и Django у стані `ImagePullBackOff` доти, доки в Jenkins не пройде перша збірка (**Build Now**). Це очікувана поведінка, а не помилка: після збірки Jenkins пушить образ, змінює тег у репозиторії чарту, і Argo CD сам розгортає застосунок.
+## Обмеження безкоштовного плану AWS
 
-Тег образу має вигляд `v1.0.<номер збірки>-<короткий SHA коміту>`. SHA потрібен, бо репозиторій ECR має `IMMUTABLE`-теги: після перевстановлення Jenkins нумерація починається з 1, і без SHA пуш `v1.0.1` упав би.
-
-## Чарт: копія в репозиторії і джерело правди
-
-Чарт Django існує у двох місцях: `charts/django-app/` у цьому репозиторії і `charts/django-app/` у репозиторії `Stenvar21/goit-django-chart`. **Джерело правди це `goit-django-chart`**: саме його читає Argo CD і в нього пише Jenkins. Копія тут (з тегом `v1` у `values.yaml`) подана як приклад структури для перевірки, і тому її тег закономірно відрізняється від актуального в репозиторії чарту.
-
-## Токен GitHub
-
-GitHub fine-grained token: Contents read and write on the chart repo goit-django-chart, read on the app repo goit-my-microservice-project. Pass via TF_VAR_github_token, never commit
-
-Jenkins пушить тег у `goit-django-chart`, а Argo CD читає з нього. Права на читання `goit-my-microservice-project` потрібні, бо Jenkins клонує звідти `Jenkinsfile`, якщо репозиторій приватний. Токен передається лише змінною середовища `TF_VAR_github_token` і потрапляє тільки в Kubernetes Secret, JCasC Jenkins і `set_sensitive` Argo CD.
-
-## Безкоштовний план AWS
-
-Акаунт, на якому перевірявся модуль, працює на безкоштовному плані AWS. Це дало такі обмеження:
-
-- RDS: AWS відхилив період бекапів 7 днів (`FreeTierRestrictionError`). За документацією AWS безкоштовний план охоплює для RDS лише `db.t3.micro` і `db.t4g.micro`. Тому в кореневому `main.tf` для звичайної RDS задано `db.t3.micro` і `backup_retention_period = 1`; з цими значеннями база створилась. Окремо клас `db.t3.medium` на цьому акаунті ми не пробували.
-- Aurora: provisioned-кластер відхиляється вимогою `WithExpressConfiguration`. Зняти обмеження можна переходом на платний план.
-
-На звичайному платному акаунті можна ставити `db.t3.medium` і `backup_retention_period = 7` без змін у модулі.
-
-## Як видалити створене
-
-Платні ресурси (NAT-шлюз, база) треба видаляти одразу після перевірки. Лише база й мережа:
-
-```bash
-terraform destroy -target=module.rds -target=module.vpc
-mv backend.tf backend.tf.off                              # стейт назад у локальний файл
-terraform init -migrate-state -force-copy
-terraform destroy -target=module.s3_backend               # бакет і таблиця DynamoDB
-mv backend.tf.off backend.tf
-```
-
-Якщо піднімався повний проєкт, спочатку видаліть Kubernetes-ресурси, що створюють балансувальники (`kubectl -n argocd delete application django-app`, `helm uninstall metrics-server -n kube-system`), дочекайтесь, поки балансувальники зникнуть (`aws elb describe-load-balancers --region us-west-2`), далі `terraform destroy -target=module.jenkins -target=module.argo_cd`, потім `terraform destroy -target=module.eks -target=module.ecr -target=module.vpc -target=module.rds`, і наприкінці ті самі чотири рядки зі стейтом і бакетом.
-
-Перевірка, що акаунт порожній: `aws rds describe-db-instances`, `aws rds describe-db-clusters`, `aws ec2 describe-nat-gateways --filter Name=state,Values=pending,available`, `aws ec2 describe-addresses`.
+- **RDS:** дозволено лише `db.t3.micro`/`db.t4g.micro`, бекапи 7 днів відхилено. Тому в `main.tf` задано `db.t3.micro` і `backup_retention_period = 1`.
+- **Aurora:** помилка «To use Aurora clusters with free plan accounts you need to set WithExpressConfiguration». На безкоштовному плані доступні лише express-кластери зі стандартними налаштуваннями ([документація](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-free-tier.html)), без власної VPC і parameter group, а менших за `medium` класів Aurora не має. Тож Aurora-режим потребує платного плану; без змін коду він має працювати, але наживо **не перевірений**.
 
 ## Відмінності від лекції
 
-- **Пароль** не лежить у коді: змінна `sensitive` і `TF_VAR_db_password` (у лекції `admin123AWS23` прямо в `main.tf`).
-- **Security Group** пускає лише CIDR VPC (або `allowed_cidr_blocks`), а не `0.0.0.0/0`, і порт залежить від двигуна, а не жорстко 5432.
-- **`publicly_accessible = false`** за замовчуванням (у лекції `true`).
-- **`backup_retention_period`** має тип `number` (у лекції `string` із порожнім дефолтом).
-- **Aurora:** параметри `max_connections`, `log_statement` і `work_mem` доступні (`IsModifiable = True`) у параметр-групі **інстансів** Aurora PostgreSQL (перевірено `describe-engine-default-parameters`, сімейство `aurora-postgresql17`; `max_connections` статичний, решта динамічні). Тому модуль застосовує змінну `parameters` до `aws_db_parameter_group.aurora`, а кластерну групу лишає для `cluster_parameters`.
-- **Змінна `aurora_instance_count`** з лекції ніде не використовувалась, тому лишено одну `aurora_replica_count`.
-- **`skip_final_snapshot`** керується змінною (`true` для навчання), щоб `destroy` не лишав платних snapshots і не падав на повторі з тим самим іменем.
-- **Шифрування** сховища ввімкнено (`storage_encrypted = true`).
-- **Версії** `17.2` (RDS) і `15.3` (Aurora) із лекції не актуальні. У проєкті використано `17.12`: її наявність для обох двигунів у регіоні підтверджено `describe-db-engine-versions` і `describe-orderable-db-instance-options`.
-- Лекція згадує **RDS Proxy** і read-replica для звичайної RDS, але в її коді їх немає. Тут їх теж не реалізовано (поза ТЗ), а читачі доступні в Aurora через `aurora_replica_count`.
+- Пароль не в коді (`sensitive`, `TF_VAR_db_password`), Security Group пускає лише CIDR VPC, `publicly_accessible = false`, сховище зашифроване.
+- Параметри Aurora застосовуються до параметр-групи **інстансів**: саме там `max_connections`, `log_statement`, `work_mem` доступні для зміни (перевірено `describe-engine-default-parameters`).
+- Версії `17.2` і `15.3` з лекції не актуальні, використано `17.12`.
 
 ## Зауваження ментора до ДЗ 8-9
 
 | Зауваження | Як враховано |
 |---|---|
-| Додати короткий SHA коміту до тегу | `Jenkinsfile`: тег `v1.0.<N>-<sha>` (перевірено читанням коду; живий запуск Jenkins у цьому ДЗ не виконувався) |
-| README: після чистого `apply` ECR порожній | Розділ «Повний проєкт», абзац про `ImagePullBackOff` |
-| Чарт у двох місцях | Розділ «Чарт»: джерело правди `goit-django-chart`, копія позначена як приклад |
-| Опис `github_token` і README суперечать | Один текст у `variables.tf` і README (README генерується скриптом з `variables.tf`, див. нижче) |
-| `SECRET_KEY` і `DEBUG` зі змінних | `settings.py` читає `DJANGO_SECRET_KEY` і `DJANGO_DEBUG`; без ключа і при `DEBUG=false` застосунок не стартує. У демонстраційному чарті `DJANGO_DEBUG: "true"`, для реального використання вимкніть його і задайте ключ через Secret |
+| SHA коміту в тегу | Тег `v1.0.<N>-<sha>`, перевірено наживо |
+| ECR порожній після чистого `apply` | Абзац у «Як запустити» |
+| Чарт у двох місцях | Джерело правди `goit-django-chart`, копія тут лише приклад |
+| Опис токена не збігається з README | Текст у README узято з `variables.tf` |
+| `SECRET_KEY` і `DEBUG` зі змінних | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` у `settings.py` |
+| `change_me` у `values.yaml` | Пароль із Secret `django-app-db`, створеного Terraform |
+| metrics-server через Terraform | Модуль `modules/metrics_server` (`helm_release`) |
+| Версії образів | `alpine/git:v2.56.1`, Kaniko зафіксовано за digest (версійного debug-тегу немає) |
 
-Свідомо **не змінювалось** (необов'язкові рекомендації, поза ТЗ цього ДЗ і без повного запуску EKS не перевіряються): пароль-заглушка `change_me` у `values.yaml` (External Secrets), PVC для Postgres (вбудований Postgres у чарті призначений для навчання, у реальному середовищі його замінює RDS), `metrics-server` через `helm_release`, фіксація версій образів Kaniko і `alpine/git`.
+## Видалення
 
-## Як узгоджено документацію з кодом
-
-Таблиці змінних, виходів і приклад `module "rds"` вище згенеровано скриптом безпосередньо з `modules/rds/variables.tf`, `modules/rds/outputs.tf` і `main.tf`, а не переписано вручну, тому вони не розходяться з кодом.
+```bash
+terraform destroy -target=module.jenkins -target=module.argo_cd -target=module.metrics_server -target=kubernetes_secret_v1.django_db
+aws elb describe-load-balancers --query 'LoadBalancerDescriptions[].LoadBalancerName'   # дочекатися []
+aws elbv2 describe-load-balancers --query 'LoadBalancers[].LoadBalancerName'            # дочекатися []
+terraform destroy -target=module.eks -target=module.ecr -target=module.vpc -target=module.rds
+mv backend.tf backend.tf.off && terraform init -migrate-state -force-copy
+terraform destroy -target=module.s3_backend && mv backend.tf.off backend.tf
+```
