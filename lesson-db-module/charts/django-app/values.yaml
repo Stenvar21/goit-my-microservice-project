@@ -30,6 +30,7 @@ config:
   POSTGRES_USER: django_user
   POSTGRES_DB: django_db
   DJANGO_ALLOWED_HOSTS: "*"
+  DJANGO_DEBUG: "true"
 
 secret:
   POSTGRES_PASSWORD: change_me
