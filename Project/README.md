@@ -261,11 +261,6 @@ docker compose up --build # http://localhost:8000/admin/
 - RDS дозволяє лише класи `micro` і відхиляє 7 днів бекапів, тому в `main.tf` задано `db.t3.micro` та `backup_retention_period = 1`.
 - Aurora на безкоштовному плані доступна лише в режимі express configuration, який тут не використовується, тому режим Aurora перевірений тільки `validate` та `plan`, не `apply`.
 
-## Відхилення від структури в завданні
-
-- У `modules/argo_cd` файл називається `argo_cd.tf`, а не `jenkins.tf` (у завданні це схоже на друкарську помилку).
-- Додано модулі `monitoring` та `metrics_server`.
-
 ## Видалення
 
 Спершу застосунки, щоб Kubernetes прибрав балансувальник і диски, потім інфраструктуру:
