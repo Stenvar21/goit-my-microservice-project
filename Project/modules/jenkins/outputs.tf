@@ -14,8 +14,8 @@ output "jenkins_kaniko_role_arn" {
 }
 
 output "jenkins_url_command" {
-  description = "Command to get Jenkins URL"
-  value       = "kubectl -n ${helm_release.jenkins.namespace} get svc jenkins -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'"
+  description = "Command that opens Jenkins on http://localhost:8080"
+  value       = "kubectl port-forward svc/jenkins 8080:8080 -n ${helm_release.jenkins.namespace}"
 }
 
 output "jenkins_admin_password_command" {

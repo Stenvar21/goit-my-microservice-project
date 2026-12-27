@@ -9,8 +9,8 @@ output "argo_cd_namespace" {
 }
 
 output "argo_cd_url_command" {
-  description = "Command to get the Argo CD UI address (open it over https)"
-  value       = "kubectl -n ${helm_release.argo_cd.namespace} get svc -l app.kubernetes.io/name=argocd-server -o jsonpath='{.items[0].status.loadBalancer.ingress[0].hostname}'"
+  description = "Command that opens the Argo CD UI on https://localhost:8081"
+  value       = "kubectl port-forward svc/argocd-server 8081:443 -n ${helm_release.argo_cd.namespace}"
 }
 
 output "argo_cd_admin_password_command" {

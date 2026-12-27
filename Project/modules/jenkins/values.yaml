@@ -3,8 +3,9 @@ controller:
     # password не задано: чарт згенерує його сам (Secret "jenkins")
     username: admin
 
-  serviceType: LoadBalancer
-  servicePort: 80
+  # Доступ лише через port-forward: Jenkins не виставлений в інтернет по HTTP
+  serviceType: ClusterIP
+  servicePort: 8080
 
   numExecutors: 0
 

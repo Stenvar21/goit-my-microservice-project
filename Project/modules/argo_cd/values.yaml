@@ -1,6 +1,6 @@
-server:
-  service:
-    type: LoadBalancer
+# Імена сервісів argocd-*, щоб працювала команда port-forward svc/argocd-server.
+# Тип сервера за замовчуванням ClusterIP, тобто без доступу з інтернету
+fullnameOverride: argocd
 
 # Dex і notifications вимкнено, щоб не витрачати пам'ять вузлів
 dex:
