@@ -1,0 +1,10 @@
+.env
+.env.example
+.venv/
+**/__pycache__/
+**/*.pyc
+**/*.sqlite3
+.DS_Store
+.vscode/
+Jenkinsfile
+docker-compose.yaml

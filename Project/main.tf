@@ -33,13 +33,13 @@ module "vpc" {
   public_subnets     = ["10.0.1.0/24", "10.0.2.0/24", "10.0.3.0/24"]
   private_subnets    = ["10.0.4.0/24", "10.0.5.0/24", "10.0.6.0/24"]
   availability_zones = ["us-west-2a", "us-west-2b", "us-west-2c"]
-  vpc_name           = "lesson-db-module-vpc"
+  vpc_name           = "final-project-vpc"
 }
 
 module "rds" {
   source = "./modules/rds"
 
-  name       = "lesson-db-module-db"
+  name       = "final-project-db"
   use_aurora = var.use_aurora
 
   # --- RDS only ---
@@ -75,19 +75,19 @@ module "rds" {
 
   tags = {
     Environment = "dev"
-    Project     = "lesson-db-module"
+    Project     = "final-project"
   }
 }
 
 module "ecr" {
   source       = "./modules/ecr"
-  ecr_name     = "lesson-db-module-ecr"
+  ecr_name     = "final-project-ecr"
   scan_on_push = true
 }
 
 module "eks" {
   source             = "./modules/eks"
-  cluster_name       = "lesson-db-module-eks"
+  cluster_name       = "final-project-eks"
   kubernetes_version = "1.36"
   subnet_ids         = module.vpc.private_subnets
   node_instance_type = "m7i-flex.large"
