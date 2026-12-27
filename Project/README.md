@@ -147,6 +147,9 @@ kubectl delete pod load   # зупинити навантаження
 ### Jenkins
 ![Успішна збірка Jenkins](docs/jenkins.png)
 
+### Argo CD
+![django-app: Synced і Healthy](docs/argocd.png)
+
 ### HPA під навантаженням
 ![HPA: 6 реплік](docs/hpa.png)
 
@@ -268,6 +271,7 @@ docker compose up --build # http://localhost:8000/admin/
 Спершу застосунки, щоб Kubernetes прибрав балансувальник і диски, потім інфраструктуру:
 
 ```bash
+kubectl -n argocd delete application django-app   # Argo прибирає застосунок і його балансувальник
 terraform destroy -target=module.argo_cd -target=module.monitoring -target=module.jenkins -target=module.metrics_server -target=kubernetes_secret_v1.django_db
 aws elb describe-load-balancers --region us-west-2 --query 'LoadBalancerDescriptions[].LoadBalancerName'   # дочекатися []
 terraform destroy -target=module.eks -target=module.ecr -target=module.vpc -target=module.rds
