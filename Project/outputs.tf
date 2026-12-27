@@ -69,7 +69,7 @@ output "jenkins_namespace" {
 }
 
 output "jenkins_url_command" {
-  description = "Command to get the Jenkins address (open it over http)"
+  description = "Command that opens Jenkins on http://localhost:8080"
   value       = module.jenkins.jenkins_url_command
 }
 
@@ -89,7 +89,7 @@ output "argo_cd_namespace" {
 }
 
 output "argo_cd_url_command" {
-  description = "Command to get the Argo CD UI address (open it over https)"
+  description = "Command that opens the Argo CD UI on https://localhost:8081"
   value       = module.argo_cd.argo_cd_url_command
 }
 
@@ -121,4 +121,24 @@ output "rds_security_group_id" {
 output "rds_parameter_group_name" {
   description = "Name of the DB parameter group"
   value       = module.rds.parameter_group_name
+}
+
+output "monitoring_namespace" {
+  description = "Namespace of Prometheus and Grafana"
+  value       = module.monitoring.namespace
+}
+
+output "grafana_url_command" {
+  description = "Command that opens Grafana on http://localhost:3000"
+  value       = module.monitoring.grafana_url_command
+}
+
+output "grafana_admin_password_command" {
+  description = "Command to get the Grafana password (user: admin)"
+  value       = module.monitoring.grafana_admin_password_command
+}
+
+output "prometheus_url_command" {
+  description = "Command that opens Prometheus on http://localhost:9090"
+  value       = module.monitoring.prometheus_url_command
 }

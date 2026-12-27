@@ -1,0 +1,23 @@
+server:
+  retention: 3d
+  persistentVolume:
+    enabled: true
+    size: 8Gi
+    # StorageClass із модуля jenkins (EBS CSI, gp3)
+    storageClass: ebs-sc
+  # Диск ReadWriteOnce: новий под не зможе його взяти, поки живий старий
+  strategy:
+    type: Recreate
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+# Сповіщення та Pushgateway тут не потрібні, не витрачаємо пам'ять вузлів
+alertmanager:
+  enabled: false
+
+prometheus-pushgateway:
+  enabled: false

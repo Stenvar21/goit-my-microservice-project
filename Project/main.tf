@@ -165,3 +165,10 @@ module "argo_cd" {
 
   depends_on = [module.eks, kubernetes_secret_v1.django_db]
 }
+
+module "monitoring" {
+  source = "./modules/monitoring"
+
+  # Prometheus потрібен StorageClass ebs-sc, який створює модуль jenkins
+  depends_on = [module.eks, module.jenkins]
+}
